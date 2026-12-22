@@ -1535,7 +1535,7 @@ CATALOG = {
 }
 
 OPTIONAL_META = [
-    "posterShape", "background", "logo", "videos", "description",
+    "posterShape", "landscapePoster", "background", "logo", "videos", "description",
     "releaseInfo", "imdbRating", "director", "cast", "dvdRelease",
     "released", "inTheaters", "certification", "runtime", "language",
     "country", "awards", "website", "isPeered"
@@ -2417,16 +2417,24 @@ def stream_configured(config_str: str, type: str, id: str):
 # Route Handlers
 # ═══════════════════════════════════════════════════════════════════════════
 
+def _catalog_preview(item: dict) -> dict:
+    # Nuvio can overlay the series name on a shared background. Reserve
+    # landscapePoster for dedicated artwork that already identifies the feed.
+    preview = {
+        'id': item['id'], 'type': item['type'], 'name': item['name'],
+        'genres': item.get('genres', []), 'poster': item['poster'],
+    }
+    for key in ('background', 'landscapePoster'):
+        if item.get(key):
+            preview[key] = item[key]
+    return preview
+
+
 def _handle_catalog(type: str):
     if type not in MANIFEST['types']:
         abort(404)
     catalog = CATALOG.get(type, [])
-    return respond_with({
-        'metas': [{
-            'id': item['id'], 'type': type, 'name': item['name'],
-            'genres': item.get('genres', []), 'poster': item['poster']
-        } for item in catalog]
-    })
+    return respond_with({'metas': [_catalog_preview(item) for item in catalog]})
 
 
 def _handle_catalog_genre(type: str, genre: str):
@@ -2435,12 +2443,7 @@ def _handle_catalog_genre(type: str, genre: str):
     genre = urllib.parse.unquote(genre)
     catalog = CATALOG.get(type, [])
     filtered = [item for item in catalog if genre in item.get('genres', [])]
-    return respond_with({
-        'metas': [{
-            'id': item['id'], 'type': type, 'name': item['name'],
-            'genres': item.get('genres', []), 'poster': item['poster']
-        } for item in filtered]
-    })
+    return respond_with({'metas': [_catalog_preview(item) for item in filtered]})
 
 
 def _handle_catalog_search(type: str, query: str):
@@ -2456,12 +2459,7 @@ def _handle_catalog_search(type: str, query: str):
             results.append(item)
         elif any(query in v.get('title', '').lower() for v in item.get('videos', [])):
             results.append(item)
-    return respond_with({
-        'metas': [{
-            'id': item['id'], 'type': type, 'name': item['name'],
-            'genres': item.get('genres', []), 'poster': item['poster']
-        } for item in results]
-    })
+    return respond_with({'metas': [_catalog_preview(item) for item in results]})
 
 
 def _handle_meta(type: str, id: str):
